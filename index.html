@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>情报源导航 · SOURCE LEDGER</title>
+<style>
+  :root{
+    --brick:#9E2B25; --brick-dark:#7C1F1A; --paper:#FDFCFA; --ink:#1C1917;
+    --sub:#6B6560; --line:#EAE5DE; --wash:#F6F2ED; --ok:#2E6B4F;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    background:var(--paper); color:var(--ink);
+    font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",-apple-system,sans-serif;
+    font-size:15px; line-height:1.75; letter-spacing:.01em;
+    -webkit-font-smoothing:antialiased;
+  }
+  .serif{font-family:"Songti SC","Noto Serif SC","STSong",serif}
+  .wrap{max-width:1200px;margin:0 auto;padding:0 28px}
+
+  /* ── 头部 ── */
+  header{padding:64px 0 36px;border-bottom:3px solid var(--ink)}
+  .kicker{font-size:12px;letter-spacing:.35em;color:var(--brick);font-weight:700;text-transform:uppercase;margin-bottom:14px}
+  h1{font-size:52px;font-weight:900;letter-spacing:.04em;line-height:1.15}
+  h1 .en{display:block;font-size:15px;font-weight:400;letter-spacing:.3em;color:var(--sub);margin-top:10px;text-transform:uppercase}
+  .lede{margin-top:20px;max-width:640px;color:var(--sub);font-size:14.5px}
+  .stats{display:flex;flex-wrap:wrap;gap:0;margin-top:30px;border:1px solid var(--ink)}
+  .stat{padding:14px 26px;border-right:1px solid var(--ink);min-width:120px}
+  .stat:last-child{border-right:none}
+  .stat b{display:block;font-size:26px;font-weight:900;color:var(--brick);font-family:Georgia,serif}
+  .stat span{font-size:12px;color:var(--sub);letter-spacing:.12em}
+
+  /* ── 工具栏 ── */
+  .toolbar{position:sticky;top:0;z-index:50;background:rgba(253,252,250,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:14px 0}
+  .bar-row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .search{flex:1;min-width:220px;position:relative}
+  .search input{
+    width:100%;padding:10px 14px 10px 38px;border:1px solid var(--ink);background:#fff;
+    font-size:14px;font-family:inherit;color:var(--ink);border-radius:0;outline:none;
+  }
+  .search input:focus-visible{outline:2px solid var(--brick);outline-offset:2px}
+  .search .icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--sub);font-size:14px;pointer-events:none}
+  .chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:thin}
+  .chip{
+    flex:0 0 auto;padding:6px 14px;border:1px solid var(--line);background:#fff;color:var(--sub);
+    font-size:12.5px;cursor:pointer;white-space:nowrap;font-family:inherit;border-radius:999px;transition:all .15s;
+  }
+  .chip:hover{border-color:var(--brick);color:var(--brick)}
+  .chip.active{background:var(--brick);border-color:var(--brick);color:#fff;font-weight:600}
+  .chip:focus-visible{outline:2px solid var(--brick);outline-offset:2px}
+
+  /* ── 分区 ── */
+  section{padding:44px 0 8px}
+  .sec-head{display:flex;align-items:baseline;gap:16px;border-bottom:2px solid var(--ink);padding-bottom:12px;margin-bottom:22px}
+  .sec-head h2{font-size:24px;font-weight:900;letter-spacing:.03em}
+  .sec-head .num{font-size:13px;color:var(--brick);font-weight:700;font-family:Georgia,serif}
+  .sec-head .count{font-size:12px;color:var(--sub);margin-left:auto;letter-spacing:.1em}
+  .sec-note{font-size:12.5px;color:var(--sub);margin:-10px 0 18px}
+
+  /* ── 卡片 ── */
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+  .card{
+    background:#fff;border:1px solid var(--line);padding:16px 18px;display:flex;flex-direction:column;gap:7px;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  .card:hover{border-color:var(--brick);box-shadow:0 2px 0 var(--brick)}
+  .card.top-row{display:flex;flex-direction:row;align-items:flex-start;justify-content:space-between;gap:10px}
+  .card h3{font-size:15.5px;font-weight:700;line-height:1.4}
+  .card h3 a{color:var(--ink);text-decoration:none}
+  .card h3 a:hover{color:var(--brick);text-decoration:underline;text-underline-offset:3px}
+  .card h3 a:focus-visible{outline:2px solid var(--brick);outline-offset:2px}
+  .host{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:11.5px;color:var(--sub)}
+  .desc{font-size:13px;color:var(--sub);line-height:1.65;flex:1}
+  .desc b{color:var(--ink);font-weight:600}
+  .meta{display:flex;gap:8px;align-items:center;margin-top:2px}
+  .badge{font-size:10.5px;letter-spacing:.08em;padding:2.5px 9px;font-weight:700;white-space:nowrap}
+  .badge.verified{background:var(--brick);color:#fff}
+  .badge.high{border:1.5px solid var(--brick);color:var(--brick)}
+  .badge.watch{border:1px solid var(--line);color:var(--sub);background:var(--wash)}
+  .badge.low{border:1px dashed var(--sub);color:var(--sub)}
+  .since{font-size:11px;color:var(--sub);margin-left:auto}
+  .no-url{font-size:11px;color:var(--sub);font-style:italic}
+
+  /* ── 页脚 ── */
+  footer{margin-top:56px;border-top:3px solid var(--ink);padding:30px 0 48px}
+  footer h2{font-size:17px;font-weight:900;margin-bottom:12px}
+  footer p{font-size:13px;color:var(--sub);max-width:760px;margin-bottom:8px}
+  footer code{background:var(--wash);padding:1px 6px;font-size:12px}
+  .empty{display:none;text-align:center;padding:60px 0;color:var(--sub);font-size:14px}
+
+  @media (max-width:640px){
+    h1{font-size:36px}
+    header{padding:44px 0 28px}
+    .wrap{padding:0 18px}
+    .stat{min-width:90px;padding:10px 16px}
+    .stat b{font-size:20px}
+  }
+  @media (prefers-reduced-motion: reduce){
+    html{scroll-behavior:auto}
+    .card,.chip{transition:none}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="kicker">RE · Security · AI Coding — Source Ledger</div>
+    <h1 class="serif">情报源导航<span class="en">Source Ledger · 逆向 / 安全 / 对话编程</span></h1>
+    <p class="lede">收录 2026-12-04 建账的全部信息源：每日快扫核心、已验证事件源、深检轮换池、观察档新平台与 AI Coding 社区。与工作区 <code>learning/SOURCE_LEDGER.md</code> 台账同步——观察档升正式档需 ≥2 次独立命中，连续 4 周零增量或农场化则淘汰。</p>
+    <div class="stats">
+      <div class="stat"><b id="stTotal">–</b><span>平台</span></div>
+      <div class="stat"><b id="stSec">–</b><span>分区</span></div>
+      <div class="stat"><b id="stVer">–</b><span>已验证</span></div>
+      <div class="stat"><b id="stHigh">–</b><span>观察·高优先</span></div>
+      <div class="stat"><b id="stWatch">–</b><span>观察档</span></div>
+    </div>
+  </div>
+</header>
+
+<div class="toolbar">
+  <div class="wrap">
+    <div class="bar-row">
+      <div class="search">
+        <input id="q" type="search" placeholder="搜索平台名称、定位或域名…" aria-label="搜索平台">
+      </div>
+    </div>
+    <div class="chips" id="chips" role="tablist" aria-label="分区筛选"></div>
+  </div>
+</div>
+
+<main class="wrap" id="main"></main>
+<div class="wrap"><div class="empty" id="empty">没有匹配的平台——换个关键词试试。</div></div>
+
+<footer>
+  <div class="wrap">
+    <h2 class="serif">台账机制</h2>
+    <p><b>档位</b>：<span class="badge verified">已验证</span> ≥2 次独立命中，进矩阵轮换池 · <span class="badge high">观察·高优先</span> 新发现高价值 · <span class="badge watch">观察</span> 待验证 · <span class="badge low">观察·低优先</span> 有时效风险或仅目录价值。</p>
+    <p><b>节奏</b>：每日快扫带「源发现」动作（≤1 轮，顺藤摸瓜不占收录配额）；周五三合一统一升降档；威胁情报平台族为按需调用型，不进日常巡检。</p>
+    <p><b>同步</b>：数据与 <code>learning/SOURCE_LEDGER.md</code> 一致；URL 仅收录已核实域名，未核实者标注「经导航元源/搜索可达」——宁可少一个链接，不放一个死链。建账：2026-12-04。</p>
+  </div>
+</footer>
+
+<script>
+const DATA = [
+  {sec:"每日核心源（快扫固定）", note:"纪律 #6：每日必查。看雪为国内 RE 主场；GitHub Releases 聚合跑工具巡更；三件套扫安全事件标题。", items:[
+    {n:"看雪论坛", u:"https://bbs.kanxue.com", h:"bbs.kanxue.com", d:"国内逆向工程第一社区——新帖与热帖主源，加壳脱壳、恶意分析、CTF 实战。", t:"verified", s:"长期"},
+    {n:"GitHub Releases 工具线", u:"https://github.com/frida/frida/releases", h:"github.com（聚合）", d:"frida / rizin / qiling / cutter / ghidra / angr / pycdc / blutter 版本巡更，API 聚合一轮查全。", t:"verified", s:"长期"},
+    {n:"FreeBuf", u:"https://www.freebuf.com", h:"freebuf.com", d:"国内安全新媒体——事件标题扫描源，出事才深读原文。", t:"verified", s:"长期"},
+    {n:"先知社区", u:"https://xz.aliyun.com", h:"xz.aliyun.com", d:"阿里云旗下技术社区——VoidTrace RELR 等深度文的常出地。", t:"verified", s:"长期"},
+    {n:"安全客", u:"https://anquanke.com", h:"anquanke.com", d:"安全资讯平台——恶意软件分析与 APT 报告转载源。", t:"verified", s:"长期"},
+  ]},
+  {sec:"已验证事件源（正式档）", note:"12 月实际独立命中 ≥2 次的源——从观察档升入正式档（2026-12-04 建账首升）。", items:[
+    {n:"cn-sec", u:"https://cn-sec.com", h:"cn-sec.com", d:"安全聚合站——命中率最高的二手入口，用它反查原链。", t:"verified", s:"12-04"},
+    {n:"Drivesec", h:"（搜索可达）", d:"usb2shell CVE-2026-98232 原始披露方——新披露源，Linux 内核 PoC 首发。", t:"verified", s:"12-04"},
+    {n:"DEV Community", u:"https://dev.to", h:"dev.to", d:"开发者社区——CVE 技术细节与 Fickling 黑名单绕过的详情页。", t:"verified", s:"12-04"},
+    {n:"Security Online", u:"https://securityonline.info", h:"securityonline.info", d:"漏洞披露转载——usb2shell 技术细节首发平台。", t:"verified", s:"12-04"},
+    {n:"AIR Security", h:"（搜索可达）", d:"TrojanPony 假 Claude Code 技能投毒的报告方——AI 插件生态威胁情报。", t:"verified", s:"12-04"},
+    {n:"Unit 42", u:"https://unit42.paloaltonetworks.com", h:"unit42.paloaltonetworks.com", d:"Palo Alto 威胁情报团队——微软商店 2FA 伪装应用报告方。", t:"verified", s:"12-04"},
+    {n:"Microsoft Defender Research / MSRC", u:"https://msrc.microsoft.com", h:"msrc.microsoft.com", d:"微软安全研究——模型后门与供应链攻击的官方研究发布。", t:"verified", s:"12-04"},
+    {n:"火绒安全实验室", u:"https://www.huorong.cn", h:"huorong.cn", d:"国内杀软官方分析——Overlord RAT / 雷电模拟器钓鱼等一手拆解，质量高。", t:"verified", s:"12-04"},
+    {n:"安恒威胁情报中心", u:"https://ti.dbappsecurity.com.cn", h:"ti.dbappsecurity.com.cn", d:"安恒 TI——usb2shell 多源交叉验证节点，情报简报质量高。", t:"verified", s:"12-04"},
+    {n:"代码卫士", h:"微信公众号 · 经洞见聚合可达", d:"奇安信代码安全公众号——usb2shell 中文深度拆解首发，公众号生态干货代表。", t:"verified", s:"12-04"},
+  ]},
+  {sec:"厂商研究与深检轮换池", note:"每周二 / 五深检 ≤3 条读原文，一周轮完；沉睡源审判走周深潜（吃透或淘汰）。", items:[
+    {n:"Trail of Bits", u:"https://blog.trailofbits.com", h:"blog.trailofbits.com", d:"Fickling / polaris 等工具的出品方——轮换池源，12-04 深检源自此。", t:"verified", s:"11-21"},
+    {n:"Quarkslab", u:"https://blog.quarkslab.com", h:"blog.quarkslab.com", d:"agentic harness × FreeRDP 可链 RCE 研究——12-08 深检第一条。", t:"verified", s:"11-23"},
+    {n:"Google Project Zero", u:"https://googleprojectzero.blogspot.com", h:"googleprojectzero.blogspot.com", d:"0day 研究与 0-day in the wild 项目。", t:"verified", s:"11-21"},
+    {n:"Mandiant FLARE", u:"https://www.mandiant.com/resources/blog", h:"mandiant.com", d:"FLARE-VM / capa / floss 工具发布与恶意软件分析。", t:"verified", s:"11-22"},
+    {n:"r/ReverseEngineering", u:"https://www.reddit.com/r/ReverseEngineering", h:"reddit.com", d:"RE 综合社区，writeup 密度高——池内挂起待首深检。", t:"watch", s:"11-21"},
+    {n:"secret club", u:"https://secret.club", h:"secret.club", d:"小众硬核 RE 博客社区——池内挂起待首深检。", t:"watch", s:"11-21"},
+    {n:"MalwareTech", u:"https://www.malwaretech.com", h:"malwaretech.com", d:"恶意软件分析个人站。", t:"watch", s:"11-21"},
+    {n:"Hex-Rays Blog", u:"https://hex-rays.com/blog", h:"hex-rays.com", d:"IDA 官方博客——反编译器前沿特性。", t:"verified", s:"11-21"},
+    {n:"Binary Ninja", u:"https://binary.ninja", h:"binary.ninja", d:"Vector 35 官方博客与平台。", t:"verified", s:"11-21"},
+    {n:"Zimperium zLabs", u:"https://www.zimperium.com", h:"zimperium.com", d:"移动安全研究——zLabs 移动威胁报告。", t:"watch", s:"11-21"},
+  ]},
+  {sec:"导航元源（发现新平台的入口）", note:"每周抽查 1 个分类，持续发现小平台——「元源」是源发现动作的起点。", items:[
+    {n:"Track 黑客导航", u:"https://i.zkaq.cn", h:"i.zkaq.cn", d:"国内最全一站式导航（社区/CTF/资产测绘/情报/在线工具）——本轮 30+ 平台发现的主要入口。", t:"high", s:"12-04"},
+    {n:"Reshero 导航", u:"https://sdh.reshero.top", h:"sdh.reshero.top", d:"CVE 库 / 威胁情报 / 工具导航。", t:"watch", s:"12-04"},
+    {n:"navisec.it", u:"https://navisec.it", h:"navisec.it", d:"老牌安全圈导航。", t:"watch", s:"12-04"},
+  ]},
+  {sec:"国外小众高价值（逆向 / 恶意软件向）", note:"「小平台消息面更广」的核心样本区——样本库、流量训练场与个人博客。", items:[
+    {n:"VX Underground", u:"https://vx-underground.org", h:"vx-underground.org", d:"恶意样本库 + 社媒聚合，全世界样本第一时间在此——消息面最广的小平台。", t:"high", s:"12-04"},
+    {n:"Malware-Traffic-Analysis", u:"https://malware-traffic-analysis.net", h:"malware-traffic-analysis.net", d:"每日真实 pcap 流量样本 + 分析练习（Brad Duncan）——学习训练场，阶段二实战线直接可用。", t:"high", s:"12-04"},
+    {n:"cyber.wtf", u:"https://cyber.wtf", h:"cyber.wtf", d:"奥地利逆向博客——Crypters / RAT 拆解，质量高。", t:"watch", s:"12-04"},
+    {n:"Tuts 4 You", u:"https://tuts4you.com", h:"tuts4you.com", d:"老牌逆向社区——脱壳与工具区。", t:"watch", s:"12-04"},
+    {n:"RE StackExchange", u:"https://reverseengineering.stackexchange.com", h:"reverseengineering.stackexchange.com", d:"逆向工程问答——具体问题的定点检索。", t:"watch", s:"12-04"},
+    {n:"exploit.in", u:"https://exploit.in", h:"exploit.in", d:"老牌国外论坛。", t:"watch", s:"12-04"},
+    {n:"Exetools", h:"（老牌，活跃度待核）", d:"国外老牌逆向论坛——待验证活跃度再决定升降档。", t:"watch", s:"12-04"},
+    {n:"Exploit-DB", u:"https://www.exploit-db.com", h:"exploit-db.com", d:"Offensive Security 漏洞 PoC 库。", t:"watch", s:"12-04"},
+    {n:"Packet Storm", u:"https://packetstormsecurity.com", h:"packetstormsecurity.com", d:"漏洞与 PoC 新闻库。", t:"watch", s:"12-04"},
+    {n:"CVE Details", u:"https://www.cvedetails.com", h:"cvedetails.com", d:"CVE 编号检索与统计。", t:"watch", s:"12-04"},
+    {n:"OALabs", u:"https://oalabs.openanalysis.net", h:"oalabs.openanalysis.net", d:"恶意软件分析博客与视频（OpenAnalysis）。", t:"watch", s:"12-04"},
+    {n:"hasherezade 博客", h:"（GitHub 可达）", d:"Malwarebytes 研究员个人站——PE 工具与恶意软件分析。", t:"watch", s:"12-04"},
+  ]},
+  {sec:"国内媒体与社区（中小型补齐）", note:"公众号生态与老牌论坛——国内安全圈大量干货只在公众号与登录制论坛。", items:[
+    {n:"洞见微信聚合", h:"经 Track 导航可达", d:"公众号生态文章聚合——代码卫士 / 火绒等公众号内容的统一入口，补齐「公众号盲区」。", t:"high", s:"12-04"},
+    {n:"Seebug Paper", u:"https://www.seebug.org", h:"seebug.org", d:"知道创宇——0day / 漏洞研究文库。", t:"watch", s:"12-04"},
+    {n:"嘶吼", u:"https://www.4hou.com", h:"4hou.com", d:"安全媒体——行业动态与厂商稿。", t:"watch", s:"12-04"},
+    {n:"安全脉搏", u:"https://www.secpulse.com", h:"secpulse.com", d:"安全技术媒体。", t:"watch", s:"12-04"},
+    {n:"SecWiki", u:"https://www.sec-wiki.com", h:"sec-wiki.com", d:"每日安全资讯聚合 wiki。", t:"watch", s:"12-04"},
+    {n:"腾讯 Sec-News", u:"https://sec.tencent.com", h:"sec.tencent.com", d:"腾讯安全文摘——每日资讯推送。", t:"watch", s:"12-04"},
+    {n:"SecIN", h:"（搜索可达）", d:"启明星辰云众可信旗下技术社区。", t:"watch", s:"12-04"},
+    {n:"奇安信攻防社区", h:"（搜索可达）", d:"奇安信系攻防圈子。", t:"watch", s:"12-04"},
+    {n:"棱角社区", u:"https://forum.ywhack.com", h:"forum.ywhack.com", d:"工具整理集合社区，实用向。", t:"watch", s:"12-04"},
+    {n:"T00ls", u:"https://www.t00ls.net", h:"t00ls.net", d:"老牌攻防论坛——低调求发展，需登录。", t:"watch", s:"12-04"},
+    {n:"90sec", u:"https://www.90sec.org", h:"90sec.org", d:"老牌安全交流社区。", t:"watch", s:"12-04"},
+    {n:"逆向未来", h:"（搜索可达）", d:"Android 逆向专属论坛——PairIP / DEX 线的候选主力。", t:"high", s:"12-04"},
+    {n:"i 春秋", u:"https://www.ichunqiu.com", h:"ichunqiu.com", d:"培训系论坛与靶场。", t:"watch", s:"12-04"},
+  ]},
+  {sec:"威胁情报平台族（按需调用）", note:"查 IOC / 家族背景时用，不进日常巡检——天天扫只会浪费时间。", items:[
+    {n:"微步在线 X 社区", u:"https://x.threatbook.com", h:"x.threatbook.com", d:"国内威胁情报查询——IOC / 报告聚合。", t:"watch", s:"12-04"},
+    {n:"奇安信 TI", u:"https://ti.qianxin.com", h:"ti.qianxin.com", d:"奇安信威胁情报中心——银狐专题页长期跟踪源。", t:"verified", s:"12-04"},
+    {n:"安天 ATID", h:"（搜索可达）", d:"安天威胁情报平台。", t:"watch", s:"12-04"},
+    {n:"绿盟 NTI", u:"https://nti.nsfocus.com", h:"nti.nsfocus.com", d:"绿盟威胁情报中心。", t:"watch", s:"12-04"},
+    {n:"深信服安全云", h:"（搜索可达）", d:"深信服威胁情报与安全百科。", t:"watch", s:"12-04"},
+    {n:"天际友盟 RedQueen", h:"（搜索可达）", d:"国内威胁情报平台——IoC 检索。", t:"watch", s:"12-04"},
+    {n:"VirusTotal", u:"https://www.virustotal.com", h:"virustotal.com", d:"样本多引擎扫描与检索基线。", t:"verified", s:"12-04"},
+    {n:"AlienVault OTX", u:"https://otx.alienvault.com", h:"otx.alienvault.com", d:"开放威胁情报——IOC 脉冲订阅。", t:"watch", s:"12-04"},
+    {n:"IBM X-Force", u:"https://exchange.xforce.ibmcloud.com", h:"exchange.xforce.ibmcloud.com", d:"X-Force 交换所——漏洞与样本情报。", t:"watch", s:"12-04"},
+  ]},
+  {sec:"样本与沙箱（动态行为参考）", note:"样本动态与家族配置提取——静态审计（binowl 线）与动态行为互补。", items:[
+    {n:"Any.Run", u:"https://any.run", h:"any.run", d:"交互式在线沙箱。", t:"watch", s:"12-04"},
+    {n:"tria.ge", u:"https://tria.ge", h:"tria.ge", d:"Recorded Future 沙箱——样本检索与行为报告。", t:"watch", s:"12-04"},
+    {n:"Hybrid Analysis", u:"https://www.hybrid-analysis.com", h:"hybrid-analysis.com", d:"CrowdStrike 沙箱——报告库检索。", t:"watch", s:"12-04"},
+    {n:"CAPE Sandbox", u:"https://capesandbox.com", h:"capesandbox.com", d:"开源沙箱——家族配置提取（config extractor）生态。", t:"watch", s:"12-04"},
+  ]},
+  {sec:"AI × 安全新兴生态", note:"AI agent 攻防前沿——TrojanPony / ARTEX / Sashiko 一线。", items:[
+    {n:"Vercel skills.sh", u:"https://skills.sh", h:"skills.sh", d:"技能分发目录——TrojanPony 恶意技能曾在此上架（自动扫描不可作信任根的事件面）。", t:"watch", s:"12-04"},
+    {n:"Gen Agent Trust Hub", h:"（搜索可达）", d:"AI agent 技能安全扫描——TrojanPony 事件中被骗的三套扫描器之一。", t:"watch", s:"12-04"},
+    {n:"Help Net Security", u:"https://www.helpnetsecurity.com", h:"helpnetsecurity.com", d:"安全媒体——AI 模型攻破 AISI 靶场等报道。", t:"watch", s:"12-04"},
+  ]},
+  {sec:"AI Coding / Vibe Coding 社区（对话编程线）", note:"对话编程融合线的核心信息源——生态实践反哺 binowl（MCP 发布渠道 / rules 工程 / spec 工具化）。", items:[
+    {n:"Linux.do（L 站）", u:"https://linux.do", h:"linux.do", d:"中文 AI / 开发者信息密度最高的论坛——申请制 + 反 AI 味规则 + 信任等级；Claude Code 实测 / 省钱系列 / 防封号 / 独立开发真实记录 / 文档共建。对话编程线核心社区。", t:"high", s:"12-04"},
+    {n:"MCP 官方生态", u:"https://modelcontextprotocol.io", h:"modelcontextprotocol.io", d:"MCP 协议与官方 Registry——binowl MCP 发布渠道首选之一。", t:"high", s:"12-04"},
+    {n:"PulseMCP", u:"https://pulsemcp.com", h:"pulsemcp.com", d:"MCP 服务器目录 21470+ 日更——binowl 发布渠道首选候选。", t:"high", s:"12-04"},
+    {n:"mcpservers.org", u:"https://mcpservers.org", h:"mcpservers.org", d:"MCP 目录——生产力服务器聚合。", t:"watch", s:"12-04"},
+    {n:"cursor.directory", u:"https://cursor.directory", h:"cursor.directory", d:"Cursor rules / 插件 / MCP 库——rules 工程实践参考库。", t:"watch", s:"12-04"},
+    {n:"Smithery", u:"https://smithery.ai", h:"smithery.ai", d:"⚠ 时效情报：MCP proxy 已于 2026-10-31 关停转纯目录——仅目录价值，用前查状态。", t:"low", s:"12-04"},
+    {n:"阿里魔搭 ModelScope", u:"https://modelscope.cn", h:"modelscope.cn", d:"L 站自评的中文 AI 社区第一梯队之一——模型与 AI 应用生态。", t:"watch", s:"12-04"},
+    {n:"百度 AI 开发者社区", h:"（搜索可达）", d:"L 站自评的中文 AI 社区第一梯队之一。", t:"watch", s:"12-04"},
+    {n:"freeyong.com", u:"https://freeyong.com", h:"freeyong.com", d:"中文 AI 圈聚合博客——L 站内容的二手入口。", t:"watch", s:"12-04"},
+    {n:"Claude Code for Everyone", h:"GitHub 搜索可达", d:"对话编程系统教程（L 站有中文翻译版）。", t:"watch", s:"12-04"},
+    {n:"r/ChatGPTCoding", u:"https://www.reddit.com/r/ChatGPTCoding", h:"reddit.com", d:"AI 结对编程讨论社区。", t:"watch", s:"12-04"},
+    {n:"r/vibecoding", u:"https://www.reddit.com/r/vibecoding", h:"reddit.com", d:"Vibe Coding 实践社区。", t:"watch", s:"12-04"},
+    {n:"Aider", u:"https://aider.chat", h:"aider.chat", d:"开源 AI 结对编程工具——社区与 changelog 是实践观察窗。", t:"watch", s:"12-04"},
+    {n:"GitHub spec-kit", u:"https://github.com/github/spec-kit", h:"github.com", d:"GitHub 官方 spec-driven 开发工具——与本仓「spec 先行 / 可证伪验收」同频，考察吸收。", t:"watch", s:"12-04"},
+  ]},
+  {sec:"项目即情报源（GitHub 仓库动态）", note:"已验证范式：热门仓库本身就是情报——GitHub Trending 逆向类目每日一瞥已入快扫。", items:[
+    {n:"LoaderVille", u:"https://github.com/Nuf1p/LoaderVille", h:"github.com/Nuf1p", d:"45 提交 / 11 天 / 6 套加载器实现——「不脱壳不注入，把文档化加载机制当入口」。深检池待原文复核。", t:"high", s:"12-04"},
+    {n:"bypass_libpairipcore", u:"https://github.com/SafaSafari/bypass_libpairipcore", h:"github.com/SafaSafari", d:"PairIP 靶场开源项目——看雪 293740 脱壳文的分析对象，壳机制第一性原理素材。", t:"high", s:"12-04"},
+  ]},
+];
+
+/* ── 渲染 ── */
+const main = document.getElementById('main');
+const chipsBox = document.getElementById('chips');
+const allItems = [];
+DATA.forEach((g, gi) => g.items.forEach(it => allItems.push({...it, sec: g.sec, gi})));
+
+DATA.forEach((g, gi) => {
+  const s = document.createElement('section');
+  s.id = 'sec' + gi;
+  s.dataset.sec = gi;
+  const total = g.items.length;
+  s.innerHTML = `<div class="sec-head"><span class="num">${String(gi+1).padStart(2,'0')}</span><h2 class="serif">${g.sec}</h2><span class="count">${total} 平台</span></div><p class="sec-note">${g.note}</p><div class="grid"></div>`;
+  const grid = s.querySelector('.grid');
+  g.items.forEach(it => {
+    const card = document.createElement('article');
+    card.className = 'card';
+    card.dataset.q = (it.n + ' ' + (it.h||'') + ' ' + it.d + ' ' + g.sec).toLowerCase();
+    const title = it.u ? `<h3><a href="${it.u}" target="_blank" rel="noopener noreferrer">${it.n}</a></h3>` : `<h3>${it.n}</h3>`;
+    const host = it.u ? `<span class="host">${it.h}</span>` : `<span class="host">${it.h}</span><span class="no-url">· 链接待核实</span>`;
+    const tierMap = {verified:'已验证', high:'观察·高优先', watch:'观察', low:'观察·低优先'};
+    card.innerHTML = `
+      <div class="top-row"><div>${title}<div class="meta">${host}</div></div></div>
+      <p class="desc">${it.d}</p>
+      <div class="meta"><span class="badge ${it.t}">${tierMap[it.t]}</span><span class="since">首见 ${it.s}</span></div>`;
+    grid.appendChild(card);
+  });
+  main.appendChild(s);
+});
+
+/* ── chips ── */
+const chipAll = document.createElement('button');
+chipAll.className = 'chip active'; chipAll.textContent = '全部'; chipAll.dataset.sec = 'all';
+chipAll.setAttribute('aria-pressed','true');
+chipsBox.appendChild(chipAll);
+DATA.forEach((g, gi) => {
+  const c = document.createElement('button');
+  c.className = 'chip'; c.textContent = g.sec.replace(/（.*/,''); c.dataset.sec = gi;
+  chipsBox.appendChild(c);
+});
+let curSec = 'all';
+chipsBox.addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  chipsBox.querySelectorAll('.chip').forEach(x => {x.classList.remove('active'); x.setAttribute('aria-pressed','false');});
+  b.classList.add('active'); b.setAttribute('aria-pressed','true');
+  curSec = b.dataset.sec;
+  applyFilter();
+});
+
+/* ── 搜索 ── */
+const q = document.getElementById('q');
+q.addEventListener('input', applyFilter);
+function applyFilter(){
+  const kw = q.value.trim().toLowerCase();
+  let visible = 0;
+  document.querySelectorAll('section').forEach(s => {
+    let secCount = 0;
+    s.querySelectorAll('.card').forEach(c => {
+      const secOk = curSec === 'all' || s.dataset.sec === curSec;
+      const qOk = !kw || c.dataset.q.includes(kw);
+      const show = secOk && qOk;
+      c.style.display = show ? '' : 'none';
+      if (show) {secCount++; visible++;}
+    });
+    s.style.display = secCount ? '' : 'none';
+  });
+  document.getElementById('empty').style.display = visible ? 'none' : 'block';
+}
+
+/* ── 统计 ── */
+const cnt = t => allItems.filter(i => i.t === t).length;
+document.getElementById('stTotal').textContent = allItems.length;
+document.getElementById('stSec').textContent = DATA.length;
+document.getElementById('stVer').textContent = cnt('verified');
+document.getElementById('stHigh').textContent = cnt('high');
+document.getElementById('stWatch').textContent = cnt('watch') + cnt('low');
+</script>
+</body>
+</html>
